@@ -30,7 +30,6 @@ export function login () {
   }
 
   return (req: Request, res: Response, next: NextFunction) => {
-    verifyPreLoginChallenges(req) // vuln-code-snippet hide-line
     models.sequelize.query('SELECT * FROM Users WHERE email = ? AND password = ? AND deletedAt IS NULL', { replacements: [req.body.email || '', security.hash(req.body.password || '')], model: UserModel, plain: true }) // vuln-code-snippet vuln-line loginAdminChallenge loginBenderChallenge loginJimChallenge
       .then((authenticatedUser) => { // vuln-code-snippet neutral-line loginAdminChallenge loginBenderChallenge loginJimChallenge
         const user = utils.queryResultToJson(authenticatedUser)
@@ -45,6 +44,7 @@ export function login () {
             }
           })
         } else if (user.data?.id) {
+          verifyPreLoginChallenges(req, user.data) // vuln-code-snippet hide-line
           afterLogin(user.data, res, next)
         } else {
           res.status(401).send(res.__('Invalid email or password.'))
@@ -55,14 +55,14 @@ export function login () {
   }
   // vuln-code-snippet end loginAdminChallenge loginBenderChallenge loginJimChallenge
 
-  function verifyPreLoginChallenges (req: Request) {
-    challengeUtils.solveIf(challenges.weakPasswordChallenge, () => { return req.body.email === 'admin@' + config.get<string>('application.domain') && req.body.password === 'admin123' })
-    challengeUtils.solveIf(challenges.loginSupportChallenge, () => { return req.body.email === 'support@' + config.get<string>('application.domain') && req.body.password === 'J6aVjTgOpRs@?5l!Zkq2AYnCE@RF$P' })
-    challengeUtils.solveIf(challenges.loginRapperChallenge, () => { return req.body.email === 'mc.safesearch@' + config.get<string>('application.domain') && req.body.password === 'Mr. N00dles' })
-    challengeUtils.solveIf(challenges.loginAmyChallenge, () => { return req.body.email === 'amy@' + config.get<string>('application.domain') && req.body.password === 'K1f.....................' })
-    challengeUtils.solveIf(challenges.dlpPasswordSprayingChallenge, () => { return req.body.email === 'J12934@' + config.get<string>('application.domain') && req.body.password === '0Y8rMnww$*9VFYE§59-!Fg1L6t&6lB' })
-    challengeUtils.solveIf(challenges.oauthUserPasswordChallenge, () => { return req.body.email === 'bjoern.kimminich@gmail.com' && req.body.password === 'bW9jLmxpYW1nQGhjaW5pbW1pay5ucmVvamI=' })
-    challengeUtils.solveIf(challenges.exposedCredentialsChallenge, () => { return req.body.email === 'testing@' + config.get<string>('application.domain') && req.body.password === 'IamUsedForTesting' })
+  function verifyPreLoginChallenges (req: Request, user: any) {
+    challengeUtils.solveIf(challenges.weakPasswordChallenge, () => { return user.email === 'admin@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.loginSupportChallenge, () => { return user.email === 'support@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.loginRapperChallenge, () => { return user.email === 'mc.safesearch@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.loginAmyChallenge, () => { return user.email === 'amy@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.dlpPasswordSprayingChallenge, () => { return user.email === 'J12934@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.oauthUserPasswordChallenge, () => { return user.email === 'bjoern.kimminich@gmail.com' && security.hash(req.body.password) === user.password })
+    challengeUtils.solveIf(challenges.exposedCredentialsChallenge, () => { return user.email === 'testing@' + config.get<string>('application.domain') && security.hash(req.body.password) === user.password })
   }
 
   function verifyPostLoginChallenges (user: User) {
